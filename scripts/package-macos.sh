@@ -12,25 +12,46 @@ fi
 VERSION=$(awk -F '"' '/^version = / { print $2; exit }' Cargo.toml)
 APP="$ROOT/dist/Steamy.app"
 ZIP="$ROOT/dist/Steamy-$VERSION-macos-arm64.zip"
+SIGN_IDENTITY="${CODESIGN_IDENTITY:--}"
+NOTARY_PROFILE="${NOTARY_PROFILE:-}"
 
-if [ -n "${GITHUB_REF_NAME:-}" ] && [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
-    echo "tag $GITHUB_REF_NAME does not match Cargo version $VERSION" >&2
+if [ -n "$NOTARY_PROFILE" ] && [ "$SIGN_IDENTITY" = "-" ]; then
+    echo "NOTARY_PROFILE requires CODESIGN_IDENTITY to be a Developer ID Application identity" >&2
     exit 1
 fi
 
+cargo fmt -- --check
+cargo clippy --locked -- -D warnings
+cargo test --locked
 cargo build --release --locked
 
-rm -rf "$APP"
+rm -rf "$APP" "$ZIP"
 mkdir -p "$APP/Contents/MacOS"
+mkdir -p "$APP/Contents/Resources"
 install -m 755 target/release/steamy "$APP/Contents/MacOS/steamy"
+install -m 644 resources/icons/Steamy.icns "$APP/Contents/Resources/Steamy.icns"
 sed "s/@VERSION@/$VERSION/g" resources/Info.plist > "$APP/Contents/Info.plist"
 
 plutil -lint "$APP/Contents/Info.plist"
 file "$APP/Contents/MacOS/steamy" | grep -q 'arm64'
-codesign --force --options runtime --sign - "$APP"
+
+if [ "$SIGN_IDENTITY" = "-" ]; then
+    echo "warning: signing ad-hoc (set CODESIGN_IDENTITY for Developer ID signing)" >&2
+    codesign --force --options runtime --sign - "$APP"
+else
+    codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$APP"
+fi
 codesign --verify --deep --strict "$APP"
 
 ditto -c -k --norsrc --noextattr --keepParent "$APP" "$ZIP"
-unzip -tq "$ZIP"
 
+if [ -n "$NOTARY_PROFILE" ]; then
+    xcrun notarytool submit "$ZIP" --keychain-profile "$NOTARY_PROFILE" --wait
+    xcrun stapler staple "$APP"
+    xcrun stapler validate "$APP"
+    rm -f "$ZIP"
+    ditto -c -k --norsrc --noextattr --keepParent "$APP" "$ZIP"
+fi
+
+unzip -tq "$ZIP"
 echo "$ZIP"

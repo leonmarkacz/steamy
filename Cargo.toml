@@ -6,7 +6,7 @@ edition = "2024"
 [dependencies]
 image = { version = "0.25", default-features = false, features = ["png"] }
 tao = "0.35.3"
-tray-icon = "0.24.1"
+tray-icon = "0.25.1"
 
 [profile.release]
 opt-level = "z"

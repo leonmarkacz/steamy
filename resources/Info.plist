@@ -6,6 +6,8 @@
 	<string>Steamy</string>
 	<key>CFBundleExecutable</key>
 	<string>steamy</string>
+	<key>CFBundleIconFile</key>
+	<string>Steamy</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.leonmarkacz.steamy</string>
 	<key>CFBundleName</key>

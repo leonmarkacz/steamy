@@ -53,8 +53,18 @@ cargo test
 scripts/package-macos.sh
 ```
 
-The script creates `dist/Steamy-<version>-macos-arm64.zip`. Pushing a version
-tag such as `v0.1.0` runs the same checks and publishes that ZIP on GitHub.
+For a Developer ID signed and notarized release (using a Keychain profile created once with `xcrun notarytool store-credentials`):
+
+```shell
+CODESIGN_IDENTITY="Developer ID Application: <Your Name> (<Team ID>)" \
+NOTARY_PROFILE="<keychain-profile>" \
+scripts/package-macos.sh
+```
+
+The script validates, builds, signs, optionally notarizes/staples, and creates `dist/Steamy-<version>-macos-arm64.zip` for manual upload to GitHub Releases.
+
+The app icon is generated from `scripts/generate-app-icon.swift`. Run
+`swift scripts/generate-app-icon.swift` to regenerate the PNG and ICNS assets.
 
 ## How it works
 
