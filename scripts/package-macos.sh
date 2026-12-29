@@ -23,7 +23,30 @@ fi
 cargo fmt -- --check
 cargo clippy --locked -- -D warnings
 cargo test --locked
-cargo build --release --locked
+CARGO_HOME_DIR="${CARGO_HOME:-$HOME/.cargo}"
+RUSTUP_HOME_DIR="${RUSTUP_HOME:-$HOME/.rustup}"
+RUSTC_SYSROOT=$(rustc --print sysroot)
+SEP=$(printf '\037')
+RELEASE_RUSTFLAGS=""
+if [ -n "${CARGO_ENCODED_RUSTFLAGS:-}" ]; then
+    RELEASE_RUSTFLAGS="$CARGO_ENCODED_RUSTFLAGS"
+elif [ -n "${RUSTFLAGS:-}" ]; then
+    for flag in $RUSTFLAGS; do
+        RELEASE_RUSTFLAGS="${RELEASE_RUSTFLAGS:+${RELEASE_RUSTFLAGS}${SEP}}${flag}"
+    done
+fi
+for mapping in \
+    "$HOME=/home" \
+    "$RUSTUP_HOME_DIR=/rustup" \
+    "$RUSTC_SYSROOT=/rustc" \
+    "$RUSTC_SYSROOT/lib/rustlib/src/rust=/rustc" \
+    "$CARGO_HOME_DIR=/cargo" \
+    "$ROOT=."
+do
+    RELEASE_RUSTFLAGS="${RELEASE_RUSTFLAGS:+${RELEASE_RUSTFLAGS}${SEP}}--remap-path-prefix=${mapping}"
+done
+
+CARGO_ENCODED_RUSTFLAGS="$RELEASE_RUSTFLAGS" cargo build --release --locked
 
 rm -rf "$APP" "$ZIP"
 mkdir -p "$APP/Contents/MacOS"
